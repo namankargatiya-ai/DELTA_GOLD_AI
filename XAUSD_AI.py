@@ -104,8 +104,37 @@ class XAUUSDTradingBot:
             d=d.loc[d.index+pd.Timedelta(minutes=m)<=pd.Timestamp(now,unit='s',tz='UTC')].sort_index().tail(bars)
             out[k]=indicators(d)
         return out
-    def analyze(self):
-        f=self.get_market_data(); s=signal(f); s['ai']=ai_review(s); return f,s
+def analyze(self):
+    f = self.get_market_data()
+
+    print("\n===== MARKET DATA DEBUG =====")
+
+    for tf, d in f.items():
+        print(f"\nTimeframe: {tf}")
+        print(f"Candles: {len(d)}")
+
+        if d.empty:
+            print("ERROR: No closed candles")
+            continue
+
+        r = d.iloc[-1]
+
+        print(f"Last candle: {d.index[-1]}")
+        print(f"Close: {r.close:.2f}")
+        print(f"EMA20: {r.ema20:.2f}")
+        print(f"EMA50: {r.ema50:.2f}")
+        print(f"EMA200: {r.ema200:.2f}")
+        print(f"RSI: {r.rsi:.2f}")
+        print(f"Trend: {trend(d)}")
+
+    s = signal(f)
+    s['ai'] = ai_review(s)
+
+    print("\n===== FINAL SIGNAL =====")
+    print(json.dumps(s, indent=2))
+
+    return f, s
+    
     def contract(self):
         p=self.get('/v2/products/'+SYMBOL)
         c=float(p['contract_value'])
