@@ -1,11 +1,12 @@
 import streamlit as st
 from XAUSD_AI import *
 from backtest import run
-st.set_page_config(page_title='Gold Paper Assistant',layout='wide'); st.title('PAXGUSD AI Paper Trading Assistant')
+from storage import history
+st.set_page_config(page_title='Gold Paper Assistant',layout='wide'); st.title('PAXGUSD AI Signal Monitor')
 st.warning('Paper only. Backtest excludes AI; no live orders.')
 @st.cache_resource
 def bot(): return XAUUSDTradingBot()
-a,b,c=st.tabs(['Analysis','Paper account','Backtest'])
+a,b,c=st.tabs(['Analysis','Signal history','Backtest'])
 with a:
     if st.button('Run analysis'):
         try:
@@ -14,11 +15,19 @@ with a:
                 with st.expander(k): st.line_chart(v[['close','ema20','ema50','ema200']].tail(150))
         except Exception as e: st.error(str(e))
 with b:
-    if st.button('Refresh paper account'): pass
-    p=Path('paper_state.json')
-    if p.exists():
-        s=json.loads(p.read_text()); st.metric('Paper balance',f'${s["balance"]:.2f}'); st.json(s['position']); st.dataframe(pd.DataFrame(s['trades']))
-    else: st.info('Paper worker runs separately on VPS. Cloud local files are not shared with VPS.')
+    st.button('Refresh signals')
+    try:
+        rows=history()
+        if not rows: st.info('No saved signals yet.')
+        else:
+            d=pd.DataFrame(rows)
+            for col in ('candle_time','detected_at','exit_candle'):
+                d[col]=pd.to_datetime(d[col],utc=True).dt.tz_convert('Asia/Kolkata').dt.strftime('%d-%m-%Y %H:%M IST')
+            r=d.iloc[0]; st.subheader(f"Latest signal: {r.side} | {r.detected_at}")
+            for box,key in zip(st.columns(3),('entry','sl','target')): box.metric(key.upper(),f'${r[key]:.2f}')
+            st.dataframe(d[['detected_at','candle_time','side','entry','sl','target','status','exit_price','exit_candle','ai_reason']],hide_index=True)
+            st.download_button('Download signals',d.to_csv(index=False),'signals.csv')
+    except Exception as e: st.error('Database unavailable: '+type(e).__name__)
 with c:
     bars=st.number_input('Candles per timeframe',min_value=500,max_value=10000,value=3000,step=500); spread=st.number_input('Assumed spread (USD price)',min_value=0.,value=.30); fee=st.number_input('Round-trip commission per lot (USD)',min_value=0.,value=0.)
     if st.button('Run historical test'):
