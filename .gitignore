@@ -1,0 +1,6 @@
+.env
+.streamlit/secrets.toml
+paper_state.json
+*.tmp
+__pycache__/
+.venv/
